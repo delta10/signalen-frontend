@@ -18,13 +18,11 @@ import type {
 } from 'signals/incident/components/form/MapSelectors/types'
 import { FeatureStatus } from 'signals/incident/components/form/MapSelectors/types'
 import type { Geometrie, Location } from 'types/incident'
-import {
-  isTemplateString,
-  parseTemplateString,
-} from 'utils/parseTemplateString'
+import { isTemplateString } from 'utils/parseTemplateString'
 
 import { getFeatureStatusType } from '../../StatusLayer/utils'
 import WfsDataContext from '../context'
+import { mapToSelectableFeature } from '../utils/map-to-selectable-feature'
 
 export const AssetLayer: FC = () => {
   const data = useContext<FeatureCollection>(WfsDataContext)
@@ -50,9 +48,17 @@ export const AssetLayer: FC = () => {
     const featureType = getFeatureType(feature)
     if (!featureType) return null
 
-    const { description, typeValue, idField } = featureType
-    const id = feature.properties[idField] || ''
-    const isSelected = Boolean(selection?.find((item) => item.id == id))
+    const featureStatusType = getFeatureStatusType(feature, featureStatusTypes)
+    const selectableFeature = mapToSelectableFeature(
+      feature,
+      featureType,
+      coordinates,
+      featureStatusType
+    )
+    const { id, label } = selectableFeature
+    const isSelected = Boolean(
+      selection?.some((item) => item.id?.toString() === id)
+    )
 
     const iconUrl = isSelected
       ? '/assets/images/feature-selected-marker.svg'
@@ -62,21 +68,11 @@ export const AssetLayer: FC = () => {
       iconUrl: iconUrl || '/assets/images/feature-default-marker.svg',
     })
 
-    const featureStatusType = getFeatureStatusType(feature, featureStatusTypes)
-
-    const label = isTemplateString(description)
-      ? parseTemplateString(description, feature.properties)
-      : [description, id].filter(Boolean).join(' - ')
-
-    const alt = isTemplateString(description)
-      ? parseTemplateString(description, feature.properties)
+    const alt = isTemplateString(featureType.description)
+      ? label
       : `${featureType.description}${
           isSelected ? ', is geselecteerd' : ''
         } (${id})`
-
-    const parsedDescription = isTemplateString(description)
-      ? parseTemplateString(description, feature.properties)
-      : description
 
     const onClick = async () => {
       ;(window as any)?.dataLayer?.push({
@@ -88,17 +84,9 @@ export const AssetLayer: FC = () => {
         },
       })
 
-      if (typeValue !== FeatureStatus.REPORTED) {
+      if (featureType.typeValue !== FeatureStatus.REPORTED) {
         const location: Location = { coordinates }
-
-        const item: Item = {
-          id: id.toString(),
-          type: typeValue,
-          description: parsedDescription,
-          status: featureStatusType?.typeValue,
-          label,
-          coordinates,
-        }
+        const item: Item = { ...selectableFeature }
 
         if (isSelected) {
           removeItem(item)

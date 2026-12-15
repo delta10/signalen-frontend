@@ -18,18 +18,20 @@ export const mapToSelectableFeature = (
   featureStatusType?: FeatureStatusType
 ): SelectableFeature => {
   const { description, typeValue, idField } = featureType
-  const id = feature.properties[idField] || ''
-
-  const label = isTemplateString(description)
-    ? parseTemplateString(description, feature.properties)
-    : [description, id].filter(Boolean).join(' - ')
-
-  const parsedDescription = isTemplateString(description)
+  const configuredId = feature.properties[idField]
+  const id = (
+    configuredId === 0 || configuredId ? configuredId : feature.id ?? ''
+  ).toString()
+  const hasTemplate = isTemplateString(description)
+  const parsedDescription = hasTemplate
     ? parseTemplateString(description, feature.properties)
     : description
+  const label = hasTemplate
+    ? parsedDescription
+    : [parsedDescription, id].filter(Boolean).join(' - ')
 
   const selectableFeature = {
-    id: id.toString(),
+    id,
     type: typeValue,
     description: parsedDescription,
     status: featureStatusType?.typeValue,

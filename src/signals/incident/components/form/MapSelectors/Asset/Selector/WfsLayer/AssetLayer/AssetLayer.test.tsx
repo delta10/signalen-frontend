@@ -56,10 +56,13 @@ describe('AssetLayer', () => {
   const setItem = jest.fn()
   const removeItem = jest.fn()
 
-  const withAssetMap = (contextOverride = {}) =>
+  const withAssetMap = (
+    contextOverride = {},
+    data: FeatureCollection = containerJson as FeatureCollection
+  ) =>
     withAssetSelectContext(
       <Map data-testid="map-test" options={MAP_OPTIONS}>
-        <WfsDataProvider value={containerJson as FeatureCollection}>
+        <WfsDataProvider value={data}>
           <AssetLayer />
         </WfsDataProvider>
       </Map>,
@@ -108,6 +111,61 @@ describe('AssetLayer', () => {
     ).toBeInTheDocument()
 
     expect(screen.getByTestId('map-test')).toBeInTheDocument()
+  })
+
+  it('uses the GeoJSON id to distinguish trees of the same species', () => {
+    const trees: FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          id: 'AlleBomenMGD.1',
+          geometry: { type: 'Point', coordinates: [5.31, 51.59] },
+          properties: { soortnaam: 'Quercus robur' },
+        },
+        {
+          type: 'Feature',
+          id: 'AlleBomenMGD.2',
+          geometry: { type: 'Point', coordinates: [5.3101, 51.59] },
+          properties: { soortnaam: 'Quercus robur' },
+        },
+      ],
+    }
+
+    render(
+      withAssetMap(
+        {
+          selection: [{ id: 'AlleBomenMGD.1' }],
+          meta: {
+            ...contextValue.meta,
+            featureTypes: [
+              {
+                ...featureTypes[0],
+                idField: 'id',
+                typeField: 'soortnaam',
+                typeValue: 'Quercus robur',
+                description: 'Eikenboom',
+              },
+            ],
+          },
+        },
+        trees
+      )
+    )
+
+    expect(
+      screen.getByAltText('Eikenboom, is geselecteerd (AlleBomenMGD.1)')
+    ).toBeInTheDocument()
+
+    const otherTree = screen.getByAltText('Eikenboom (AlleBomenMGD.2)')
+    expect(otherTree).toBeInTheDocument()
+    userEvent.click(otherTree)
+
+    expect(setItem).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'AlleBomenMGD.2' }),
+      { coordinates: { lat: 51.59, lng: 5.3101 } }
+    )
+    expect(removeItem).not.toHaveBeenCalled()
   })
 
   it('should handle selecting a container', async () => {
